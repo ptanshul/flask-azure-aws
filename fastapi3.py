@@ -4,11 +4,13 @@ app = FastAPI()
 
 @app.get("/")
 def home():
-    return {"message": "Welcome to FastAPI 123"}
-
-@app.get("/user/{username}")
-def get_user(username: str):
     return {
-        "username": username,
-        "status": "Active"
+        "message": "Welcome to AWS Security Dashboard"
+    }
+
+@app.get("/health")
+def health():
+    return {
+        "application": "AWS Security Dashboard",
+        "status": "Healthy"
     }
