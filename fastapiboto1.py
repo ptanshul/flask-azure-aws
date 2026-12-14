@@ -6,4 +6,8 @@ iam = session.client("iam")
 
 response = iam.list_users()
 
-print(response["Users"])
+for user in response["Users"]:
+    print("Username:", user["UserName"])
+    print("User ID:", user["UserId"])
+    print("Created:", user["CreateDate"])
+    print("-" * 30)
