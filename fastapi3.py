@@ -14,3 +14,9 @@ def health():
         "application": "AWS Security Dashboard",
         "status": "Healthy"
     }
+@app.get("/security")
+def security():
+    return {
+        "application": "AWS secure secure Security Dashboard",
+        "status": "secure and Healthy"
+    }
