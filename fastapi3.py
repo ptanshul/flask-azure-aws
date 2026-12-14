@@ -20,3 +20,10 @@ def security():
         "application": "AWS secure secure Security Dashboard",
         "status": "secure and Healthy"
     }
+@app.get("/iam-users/{username}")
+def get_iam_user(username: str):
+    return {
+        "username": username,
+        "service": "AWS IAM",
+        "status": "Active"
+    }
