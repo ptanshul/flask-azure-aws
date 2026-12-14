@@ -11,29 +11,6 @@ provider "azurerm" {
   features {}
 }
 
-# ── Variables ──────────────────────────────────────────────────────────────────
-
-variable "resource_group_name" {
-  default = "rg-ubuntu-vm"
-}
-
-variable "location" {
-  default = "East US"
-}
-
-variable "vm_name" {
-  default = "ubuntu-vm"
-}
-
-variable "admin_username" {
-  default = "azureuser"
-}
-
-variable "admin_password" {
-  default     = "P@ssword1234!"
-  sensitive   = true
-}
-
 # ── Resource Group ─────────────────────────────────────────────────────────────
 
 resource "azurerm_resource_group" "rg" {

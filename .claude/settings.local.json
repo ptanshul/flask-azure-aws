@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(Remove-Item \"c:\\\\work-files\\\\Python-Flask-Azure-AWS\\\\flask-azure-aws\\\\azure-ubuntu-vm.tf\")"
+    ]
+  }
+}
