@@ -170,38 +170,94 @@ def get_dspm_findings():
     return findings
 
 
-def severity_color(severity: str) -> str:
-    return {
-        "CRITICAL": "#dc2626",
-        "HIGH": "#ea580c",
-        "MEDIUM": "#d97706",
-        "LOW": "#2563eb",
-    }.get(severity, "#6b7280")
+SEVERITY_META = {
+    "CRITICAL": {"color": "#dc2626", "bg": "#fef2f2", "border": "#fecaca", "icon": "🔴"},
+    "HIGH":     {"color": "#ea580c", "bg": "#fff7ed", "border": "#fed7aa", "icon": "🟠"},
+    "MEDIUM":   {"color": "#d97706", "bg": "#fffbeb", "border": "#fde68a", "icon": "🟡"},
+    "LOW":      {"color": "#2563eb", "bg": "#eff6ff", "border": "#bfdbfe", "icon": "🔵"},
+}
+
+PILLAR_META = {
+    "CSPM": {"icon": "🛡️", "label": "Cloud Security Posture Management",    "desc": "S3 public access · IAM MFA gaps · Security group open ingress"},
+    "CWPP": {"icon": "⚙️", "label": "Cloud Workload Protection",             "desc": "EC2 instances without IMDSv2 enforcement"},
+    "CIEM": {"icon": "🔑", "label": "Cloud Infrastructure Entitlement Mgmt", "desc": "Overly permissive IAM policies · AdministratorAccess assignments"},
+    "DSPM": {"icon": "🗄️", "label": "Data Security Posture Management",      "desc": "S3 buckets without encryption or versioning"},
+}
 
 
 def build_findings_table(findings: list) -> str:
     if not findings:
-        return "<p style='color:#16a34a;font-weight:bold;'>✓ No findings</p>"
+        return """
+        <div style='display:flex;align-items:center;gap:8px;padding:14px 16px;
+                    background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;color:#15803d;font-weight:600'>
+            ✅ No findings — all checks passed
+        </div>"""
+
     rows = ""
     for f in findings:
-        color = severity_color(f["severity"])
+        m = SEVERITY_META.get(f["severity"], {"color": "#6b7280", "bg": "#f9fafb", "border": "#e5e7eb", "icon": "⚪"})
         rows += f"""
-        <tr>
-            <td><span style='background:{color};color:white;padding:2px 8px;border-radius:4px;font-size:12px'>{f['severity']}</span></td>
-            <td style='font-family:monospace;font-size:13px'>{f['resource']}</td>
-            <td>{f['issue']}</td>
+        <tr class="finding-row" style="background:white" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='white'">
+            <td style="padding:12px 14px;width:110px">
+                <span style="display:inline-flex;align-items:center;gap:5px;background:{m['bg']};
+                             color:{m['color']};border:1px solid {m['border']};
+                             padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700;white-space:nowrap">
+                    {m['icon']} {f['severity']}
+                </span>
+            </td>
+            <td style="padding:12px 14px;font-family:monospace;font-size:12px;color:#374151;max-width:320px;word-break:break-all">
+                {f['resource']}
+            </td>
+            <td style="padding:12px 14px;color:#4b5563;font-size:14px">{f['issue']}</td>
         </tr>"""
+
     return f"""
-    <table style='width:100%;border-collapse:collapse;margin-top:8px'>
-        <thead>
-            <tr style='background:#f1f5f9;text-align:left'>
-                <th style='padding:8px;width:100px'>Severity</th>
-                <th style='padding:8px'>Resource</th>
-                <th style='padding:8px'>Finding</th>
-            </tr>
-        </thead>
-        <tbody>{rows}</tbody>
-    </table>"""
+    <div style="border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;margin-top:12px">
+        <table style="width:100%;border-collapse:collapse">
+            <thead>
+                <tr style="background:#f8fafc;border-bottom:1px solid #e2e8f0">
+                    <th style="padding:10px 14px;text-align:left;font-size:12px;color:#64748b;font-weight:600;text-transform:uppercase;letter-spacing:.05em">Severity</th>
+                    <th style="padding:10px 14px;text-align:left;font-size:12px;color:#64748b;font-weight:600;text-transform:uppercase;letter-spacing:.05em">Resource</th>
+                    <th style="padding:10px 14px;text-align:left;font-size:12px;color:#64748b;font-weight:600;text-transform:uppercase;letter-spacing:.05em">Finding</th>
+                </tr>
+            </thead>
+            <tbody>{rows}</tbody>
+        </table>
+    </div>"""
+
+
+def build_donut_svg(critical: int, high: int, medium: int, low: int) -> str:
+    total = critical + high + medium + low
+    if total == 0:
+        return "<svg width='140' height='140'><circle cx='70' cy='70' r='52' fill='none' stroke='#e2e8f0' stroke-width='18'/><text x='70' y='76' text-anchor='middle' font-size='22' font-weight='bold' fill='#94a3b8'>0</text></svg>"
+
+    segments = [
+        (critical, "#dc2626"),
+        (high,     "#ea580c"),
+        (medium,   "#d97706"),
+        (low,      "#2563eb"),
+    ]
+    r, cx, cy, sw = 52, 70, 70, 18
+    circumference = 2 * 3.14159 * r
+    offset = 0
+    paths = ""
+    for count, color in segments:
+        if count == 0:
+            continue
+        dash = (count / total) * circumference
+        paths += f"""<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="{color}" stroke-width="{sw}"
+                        stroke-dasharray="{dash:.1f} {circumference:.1f}"
+                        stroke-dashoffset="-{offset:.1f}"
+                        transform="rotate(-90 {cx} {cy})"/>"""
+        offset += dash
+
+    return f"""
+    <svg width="140" height="140" style="display:block">
+        <circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="#f1f5f9" stroke-width="{sw}"/>
+        {paths}
+        <text x="{cx}" y="{cy - 6}" text-anchor="middle" font-size="26" font-weight="bold" fill="#1e293b">{total}</text>
+        <text x="{cx}" y="{cy + 14}" text-anchor="middle" font-size="11" fill="#94a3b8">findings</text>
+    </svg>"""
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -213,113 +269,200 @@ def home():
 
     all_findings = cspm + cwpp + ciem + dspm
     critical = sum(1 for f in all_findings if f["severity"] == "CRITICAL")
-    high = sum(1 for f in all_findings if f["severity"] == "HIGH")
-    medium = sum(1 for f in all_findings if f["severity"] == "MEDIUM")
-    low = sum(1 for f in all_findings if f["severity"] == "LOW")
+    high     = sum(1 for f in all_findings if f["severity"] == "HIGH")
+    medium   = sum(1 for f in all_findings if f["severity"] == "MEDIUM")
+    low      = sum(1 for f in all_findings if f["severity"] == "LOW")
 
-    return f"""
-    <html>
+    donut = build_donut_svg(critical, high, medium, low)
+
+    pillar_sections = ""
+    for key, findings in [("CSPM", cspm), ("CWPP", cwpp), ("CIEM", ciem), ("DSPM", dspm)]:
+        m = PILLAR_META[key]
+        worst = next((f["severity"] for f in sorted(
+            findings,
+            key=lambda x: ["CRITICAL","HIGH","MEDIUM","LOW"].index(x["severity"])
+        ) if f), None)
+        status_color = SEVERITY_META[worst]["color"] if worst else "#16a34a"
+        status_label = worst if worst else "PASSED"
+        pillar_sections += f"""
+        <div style="background:white;border-radius:14px;box-shadow:0 1px 4px #e2e8f0,0 4px 16px #f1f5f9;
+                    margin-bottom:24px;overflow:hidden;border:1px solid #e2e8f0">
+            <div style="display:flex;justify-content:space-between;align-items:center;
+                        padding:20px 24px;border-bottom:1px solid #f1f5f9">
+                <div style="display:flex;align-items:center;gap:12px">
+                    <span style="font-size:28px">{m['icon']}</span>
+                    <div>
+                        <div style="font-size:17px;font-weight:700;color:#1e293b">{key}</div>
+                        <div style="font-size:13px;color:#64748b;margin-top:1px">{m['label']}</div>
+                    </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:14px">
+                    <span style="font-size:12px;color:#64748b">{len(findings)} finding{'s' if len(findings)!=1 else ''}</span>
+                    <span style="background:{status_color};color:white;font-size:11px;font-weight:700;
+                                 padding:4px 12px;border-radius:20px">{status_label}</span>
+                </div>
+            </div>
+            <div style="padding:4px 24px 20px">
+                <p style="color:#94a3b8;font-size:13px;margin:12px 0 4px">{m['desc']}</p>
+                {build_findings_table(findings)}
+            </div>
+        </div>"""
+
+    return f"""<!DOCTYPE html>
+    <html lang="en">
     <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>CNAPP Dashboard</title>
         <style>
-            body {{ font-family: Arial; background: #f1f5f9; padding: 40px; margin: 0; }}
-            h1 {{ color: #1e293b; }}
-            h2 {{ color: #334155; margin-top: 0; }}
-            .summary {{ display: flex; gap: 16px; margin-bottom: 32px; flex-wrap: wrap; }}
-            .stat-card {{
-                background: white;
-                padding: 20px 28px;
-                border-radius: 10px;
-                box-shadow: 0 2px 6px #cbd5e1;
-                text-align: center;
-                min-width: 100px;
+            *, *::before, *::after {{ box-sizing: border-box; }}
+            body {{
+                font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+                background: #f1f5f9;
+                margin: 0;
+                min-height: 100vh;
             }}
-            .stat-card .number {{ font-size: 32px; font-weight: bold; }}
-            .pillar-card {{
-                background: white;
-                padding: 24px;
-                border-radius: 12px;
-                box-shadow: 0 2px 8px #cbd5e1;
-                margin-bottom: 24px;
-            }}
-            .pillar-header {{
+            .topbar {{
+                background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
+                padding: 0 36px;
                 display: flex;
-                justify-content: space-between;
                 align-items: center;
-                margin-bottom: 12px;
+                height: 60px;
+                gap: 10px;
+                box-shadow: 0 2px 8px rgba(0,0,0,.3);
             }}
-            .badge {{
+            .topbar-title {{
+                color: white;
+                font-size: 18px;
+                font-weight: 700;
+                letter-spacing: -.3px;
+            }}
+            .topbar-sub {{
+                color: #94a3b8;
+                font-size: 13px;
+                margin-left: 4px;
+            }}
+            .main {{ max-width: 1100px; margin: 0 auto; padding: 32px 24px; }}
+            .overview {{
+                background: white;
+                border-radius: 14px;
+                box-shadow: 0 1px 4px #e2e8f0, 0 4px 16px #f1f5f9;
+                border: 1px solid #e2e8f0;
+                padding: 28px 32px;
+                margin-bottom: 28px;
+                display: flex;
+                align-items: center;
+                gap: 40px;
+                flex-wrap: wrap;
+            }}
+            .stat-col {{
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 2px;
+                min-width: 72px;
+            }}
+            .stat-num {{
+                font-size: 36px;
+                font-weight: 800;
+                line-height: 1;
+            }}
+            .stat-label {{
+                font-size: 12px;
+                color: #94a3b8;
+                font-weight: 600;
+                text-transform: uppercase;
+                letter-spacing: .04em;
+            }}
+            .divider {{
+                width: 1px;
+                height: 56px;
                 background: #e2e8f0;
-                padding: 2px 10px;
-                border-radius: 12px;
+            }}
+            .legend {{ display: flex; flex-direction: column; gap: 8px; }}
+            .legend-item {{
+                display: flex;
+                align-items: center;
+                gap: 10px;
                 font-size: 13px;
                 color: #475569;
             }}
-            table td {{ padding: 8px 10px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }}
+            .legend-dot {{
+                width: 12px;
+                height: 12px;
+                border-radius: 50%;
+                flex-shrink: 0;
+            }}
+            .legend-bar-wrap {{
+                flex: 1;
+                background: #f1f5f9;
+                border-radius: 4px;
+                height: 7px;
+                min-width: 120px;
+            }}
+            .legend-bar {{ height: 7px; border-radius: 4px; }}
+            .section-label {{
+                font-size: 13px;
+                font-weight: 700;
+                color: #94a3b8;
+                text-transform: uppercase;
+                letter-spacing: .07em;
+                margin-bottom: 14px;
+            }}
         </style>
     </head>
     <body>
-        <h1>CNAPP Dashboard</h1>
-        <p style="color:#64748b">Cloud-Native Application Protection Platform — unified security posture across AWS</p>
-
-        <div class="summary">
-            <div class="stat-card">
-                <div class="number" style="color:#dc2626">{critical}</div>
-                <div>Critical</div>
-            </div>
-            <div class="stat-card">
-                <div class="number" style="color:#ea580c">{high}</div>
-                <div>High</div>
-            </div>
-            <div class="stat-card">
-                <div class="number" style="color:#d97706">{medium}</div>
-                <div>Medium</div>
-            </div>
-            <div class="stat-card">
-                <div class="number" style="color:#2563eb">{low}</div>
-                <div>Low</div>
-            </div>
-            <div class="stat-card">
-                <div class="number" style="color:#1e293b">{len(all_findings)}</div>
-                <div>Total</div>
-            </div>
+        <div class="topbar">
+            <span style="font-size:22px">🛡️</span>
+            <span class="topbar-title">CNAPP Dashboard</span>
+            <span class="topbar-sub">/ Cloud-Native Application Protection Platform</span>
         </div>
 
-        <div class="pillar-card">
-            <div class="pillar-header">
-                <h2>CSPM — Cloud Security Posture Management</h2>
-                <span class="badge">{len(cspm)} findings</span>
-            </div>
-            <p style="color:#64748b;margin-top:0">S3 public access · IAM MFA gaps · Security group open ingress</p>
-            {build_findings_table(cspm)}
-        </div>
+        <div class="main">
 
-        <div class="pillar-card">
-            <div class="pillar-header">
-                <h2>CWPP — Cloud Workload Protection</h2>
-                <span class="badge">{len(cwpp)} findings</span>
+            <div class="overview">
+                <div>{donut}</div>
+                <div class="divider"></div>
+                <div style="display:flex;gap:28px;flex-wrap:wrap">
+                    <div class="stat-col">
+                        <span class="stat-num" style="color:#dc2626">{critical}</span>
+                        <span class="stat-label">Critical</span>
+                    </div>
+                    <div class="stat-col">
+                        <span class="stat-num" style="color:#ea580c">{high}</span>
+                        <span class="stat-label">High</span>
+                    </div>
+                    <div class="stat-col">
+                        <span class="stat-num" style="color:#d97706">{medium}</span>
+                        <span class="stat-label">Medium</span>
+                    </div>
+                    <div class="stat-col">
+                        <span class="stat-num" style="color:#2563eb">{low}</span>
+                        <span class="stat-label">Low</span>
+                    </div>
+                </div>
+                <div class="divider"></div>
+                <div class="legend" style="flex:1;min-width:200px">
+                    {''.join(f"""
+                    <div class="legend-item">
+                        <div class="legend-dot" style="background:{SEVERITY_META[s]['color']}"></div>
+                        <span style="width:60px;font-weight:600;color:{SEVERITY_META[s]['color']}">{s}</span>
+                        <div class="legend-bar-wrap">
+                            <div class="legend-bar" style="width:{int(cnt/max(len(all_findings),1)*100)}%;background:{SEVERITY_META[s]['color']}"></div>
+                        </div>
+                        <span style="font-weight:700;color:#1e293b;width:24px;text-align:right">{cnt}</span>
+                    </div>""" for s, cnt in [("CRITICAL",critical),("HIGH",high),("MEDIUM",medium),("LOW",low)])}
+                </div>
+                <div style="margin-left:auto;text-align:right;min-width:120px">
+                    <div style="font-size:40px;font-weight:800;color:#1e293b;line-height:1">{len(all_findings)}</div>
+                    <div style="font-size:12px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.04em">Total Findings</div>
+                    <div style="font-size:12px;color:#94a3b8;margin-top:6px">4 pillars scanned</div>
+                </div>
             </div>
-            <p style="color:#64748b;margin-top:0">EC2 instances without IMDSv2 enforcement</p>
-            {build_findings_table(cwpp)}
-        </div>
 
-        <div class="pillar-card">
-            <div class="pillar-header">
-                <h2>CIEM — Cloud Infrastructure Entitlement Management</h2>
-                <span class="badge">{len(ciem)} findings</span>
-            </div>
-            <p style="color:#64748b;margin-top:0">Overly permissive IAM policies · AdministratorAccess assignments</p>
-            {build_findings_table(ciem)}
-        </div>
+            <div class="section-label">Security Pillars</div>
+            {pillar_sections}
 
-        <div class="pillar-card">
-            <div class="pillar-header">
-                <h2>DSPM — Data Security Posture Management</h2>
-                <span class="badge">{len(dspm)} findings</span>
-            </div>
-            <p style="color:#64748b;margin-top:0">S3 buckets without encryption or versioning</p>
-            {build_findings_table(dspm)}
         </div>
     </body>
-    </html>
-    """
+    </html>"""
