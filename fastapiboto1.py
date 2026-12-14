@@ -2,12 +2,12 @@ import boto3
 
 session = boto3.Session()
 
-iam = session.client("iam")
+print("Selected profile:", session.profile_name)
+print("Selected region:", session.region_name)
 
-response = iam.list_users()
+sts = session.client("sts")
 
-for user in response["Users"]:
-    print("Username:", user["UserName"])
-    print("User ID:", user["UserId"])
-    print("Created:", user["CreateDate"])
-    print("-" * 30)
+identity = sts.get_caller_identity()
+
+print("AWS Account:", identity["Account"])
+print("AWS ARN:", identity["Arn"])
