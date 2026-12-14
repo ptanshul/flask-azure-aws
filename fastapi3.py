@@ -20,8 +20,18 @@ def security():
         "application": "AWS secure secure Security Dashboard",
         "status": "secure and Healthy"
     }
+# Simulated AWS IAM users
+iam_users = ["admin", "developer"]
+
 @app.get("/iam-users/{username}")
 def get_iam_user(username: str):
+
+    if username not in iam_users:
+        raise HTTPException(
+            status_code=404,
+            detail="IAM user not found"
+        )
+
     return {
         "username": username,
         "service": "AWS IAM",
