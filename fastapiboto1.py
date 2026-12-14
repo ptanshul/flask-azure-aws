@@ -1,13 +1,13 @@
 import boto3
 
-session = boto3.Session()
+session = boto3.Session(profile_name="fastapi-lab")
 
-print("Selected profile:", session.profile_name)
-print("Selected region:", session.region_name)
+iam = session.client("iam")
 
-sts = session.client("sts")
+response = iam.list_users()
 
-identity = sts.get_caller_identity()
-
-print("AWS Account:", identity["Account"])
-print("AWS ARN:", identity["Arn"])
+for user in response["Users"]:
+    print("Username:", user["UserName"])
+    print("User ID:", user["UserId"])
+    print("Created:", user["CreateDate"])
+    print("-" * 30)
