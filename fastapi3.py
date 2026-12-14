@@ -37,3 +37,27 @@ def get_iam_user(username: str):
         "service": "AWS IAM",
         "status": "Active"
     }
+iam_users = [
+    {"username": "admin", "status": "Active"},
+    {"username": "developer", "status": "Active"},
+    {"username": "tester", "status": "Inactive"}
+]
+
+
+@app.get("/users")
+def get_users(status: str, username: str | None = None):
+
+    filtered_users = []
+
+    for user in iam_users:
+
+        if user["status"].lower() == status.lower():
+
+            if username is None or user["username"].lower() == username.lower():
+                filtered_users.append(user)
+
+    return {
+        "requested_status": status,
+        "requested_username": username,
+        "users": filtered_users
+    }
