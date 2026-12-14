@@ -15,6 +15,7 @@ def get_employees():
         {"id": 101, "name": "Amit", "department": "IT"},
         {"id": 102, "name": "Rahul", "department": "HR"},
         {"id": 103, "name": "Priya", "department": "Finance"}
+        {"id": 104, "name": "Priyansh", "department": "Finance"}
     ]
 
     return {
