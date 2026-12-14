@@ -2,6 +2,7 @@
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
 from .iam import get_iam_users
+from .ec2 import get_ec2_instances
 
 app = FastAPI(
     title="AWS Security Dashboard",
