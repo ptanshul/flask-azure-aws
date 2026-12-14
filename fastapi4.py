@@ -7,6 +7,12 @@ class User(BaseModel):
     username: str
     status: str
 
+iam_users = [
+    {"username": "admin", "status": "Active"},
+    {"username": "developer", "status": "Active"},
+    {"username": "tester", "status": "Inactive"}
+]
+
 @app.post("/users")
 def create_user(user: User):
 
