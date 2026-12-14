@@ -83,3 +83,7 @@ def home():
 @app.get("/iam")
 def iam_page():
     return get_iam_users()
+
+@app.get("/aws/ec2")
+def ec2_page():
+    return get_ec2_instances()
